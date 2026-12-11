@@ -46,6 +46,7 @@ export default {
           <div class="about-entry">
             <h3>manymany motion GmbH — Motion Designer</h3>
             <p>{{ text('Seit 2021', 'Since 2021') }}</p>
+            <p>{{ text('Ich gestalte Bewegtbild und digitale Stelen, schreibe Skripte und entwickle Konzepte.', 'I create motion design and digital signage, write scripts and develop concepts.') }}</p>
           </div>
         </section>
 

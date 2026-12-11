@@ -6,7 +6,6 @@
   const phrases = computed(() => [
     'Creative Designer',
     'Storyteller',
-    'Creative Coder',
     text('Ich liebe es, Geschichten zu erzählen', 'I love telling stories'),
   ])
   const identityDescription = computed(() => `${phrases.value.join('. ')}.`)

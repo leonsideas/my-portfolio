@@ -44,9 +44,8 @@ export default {
         <section class="experience" aria-labelledby="experience-title">
           <h2 id="experience-title">{{ text('Berufserfahrung', 'Experience') }}</h2>
           <div class="about-entry">
-            <h3>manymany motion GmbH — Motion Designer</h3>
+            <h3>manymany motion GmbH — {{ text('Motion Designer – Konzeption & digitale Medien', 'Motion Designer – Concept Development & Digital Media') }}</h3>
             <p>{{ text('Seit 2021', 'Since 2021') }}</p>
-            <p>{{ text('Ich gestalte Bewegtbild und digitale Stelen, schreibe Skripte und entwickle Konzepte.', 'I create motion design and digital signage, write scripts and develop concepts.') }}</p>
           </div>
         </section>
 

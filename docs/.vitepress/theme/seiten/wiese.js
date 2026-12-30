@@ -13,7 +13,7 @@ const SIN = Math.sin(NEIGUNG)
 const MITTE_Y = 8 // Mitte des Bereichs, in dem herde.js laufen lässt (siehe laufeUeberall)
 const b2t = (x, y, z) => new THREE.Vector3(x, z, -y)
 
-// nur: Slug, wenn nur das Tier eines Projekts erscheinen soll (Projektseiten)
+// nur: Slug, wenn nur das Tier eines Projekts erscheinen soll (Projektseiten, CV). Dieses Tier lässt sich greifen und versetzen.
 // seite: Element der ganzen Seite, flaeche: feststehendes Element für das Canvas, plaetze: { slug: Element } für die festen Figuren
 export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, nur }) {
   const Q = qualitaet()
@@ -100,11 +100,12 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     renderer.forceContextLoss()
     renderer.domElement.remove()
     sicht.remove()
+    griff?.remove()
   }
   const beobachter = new ResizeObserver(() => { groesse(); stelleAuf(); platzMachen() })
   abbruch.addEventListener('abort', stop)
 
-  let tiere = []
+  let tiere = [], griff = null
   const herd = await createHerd(world)
   if (aus) return null
   tiere = herd.tiere
@@ -213,7 +214,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
   }
 
-  // --- Der Hütehund bellt: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
+  // --- Das Weidetor geht auf: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
   let weg = false, leer = false
   // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
   function draussen (tier) {
@@ -231,6 +232,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     tier.until = Infinity
   }
   function fahrtSchritt (tier, dt, t) {
+    if (tier.zug) return zugSchritt(tier, dt, t)
     const f = tier.fahrt
     if (!f) return
     const p = THREE.MathUtils.clamp((t - f.start) / f.dauer, 0, 1), e = p * p * (3 - 2 * p)
@@ -265,16 +267,83 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     platzMachen()
   }
 
+  // --- Greifen: Ein unsichtbares Feld folgt dem Tier, daran lässt es sich hochheben und woanders absetzen -------
+  function greifbar (tier) {
+    griff = document.createElement('div')
+    griff.className = 'griff'
+    flaeche.append(griff)
+    let start = null
+    griff.addEventListener('pointerdown', (e) => {
+      if (e.button || start) return
+      e.preventDefault()
+      griff.setPointerCapture(e.pointerId)
+      const b = zuBild(tier.pos)
+      start = { id: e.pointerId, dx: b.x - e.clientX, dy: b.y - e.clientY }
+      tier.zug = { ziel: tier.pos.clone(), hoch: tier.zug?.hoch ?? 0, haelt: true }
+      tier.versetzt = true // bleibt ab jetzt, wo es abgesetzt wird
+      tier.fahrt = null
+      tier.mode = 'fahrt'
+      tier.until = Infinity
+      griff.classList.add('ist-gegriffen')
+      tier.fade(1)
+    })
+    griff.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== start?.id) return
+      const p = zuBoden(THREE.MathUtils.clamp(e.clientX + start.dx, 24, B - 24), THREE.MathUtils.clamp(e.clientY + start.dy, 110, S - 8))
+      tier.zug.ziel.set(p.x, p.y)
+    })
+    const los = (e) => {
+      if (e.pointerId !== start?.id) return
+      start = null
+      tier.zug.haelt = false
+      griff.classList.remove('ist-gegriffen')
+    }
+    for (const was of ['pointerup', 'pointercancel', 'lostpointercapture']) griff.addEventListener(was, los)
+  }
+  function zugSchritt (tier, dt, t) {
+    const z = tier.zug
+    const vorher = tier.pos.x
+    tier.pos.lerp(z.ziel, 1 - Math.exp(-dt * 18))
+    z.hoch += ((z.haelt ? 0.45 : 0) - z.hoch) * (1 - Math.exp(-dt * (z.haelt ? 12 : 16)))
+    if (tier.actions && tier.walker) { // strampelt in der Luft
+      tier.play(z.haelt ? 'trot' : 'idle', 0.15)
+      tier.actions.trot?.setEffectiveTimeScale(1.2)
+    }
+    if (tier.sprite) tier.updateSprite(t, z.haelt)
+    tier.fire?.position.copy(b2t(tier.pos.x + 1.05, tier.pos.y - 0.3, 0))
+    tier.place()
+    const neigung = THREE.MathUtils.clamp((vorher - tier.pos.x) / Math.max(dt, 0.001) * 0.04, -0.3, 0.3)
+    z.neigung = (z.neigung ?? 0) + ((z.haelt ? neigung : 0) - (z.neigung ?? 0)) * Math.min(1, dt * 10)
+    if (!tier.sprite) tier.group.rotateOnWorldAxis(new THREE.Vector3(0, 0, 1), z.neigung) // schwingt beim Tragen nach
+    tier.group.position.y += z.hoch
+    if (tier.fire) tier.fire.position.y += z.hoch
+    if (z.haelt || z.hoch > 0.01) return
+    tier.zug = null
+    tier.home.copy(tier.pos)
+    if (tier.fire) tier.placeFire()
+    tier.mode = 'idle'
+    tier.until = tier.walker ? t + 5 : 1e9 // sieht sich erst um, bevor es weiterläuft
+  }
+  function griffFolgt (tier) {
+    const [w, h] = tier.sprite ? [1.5, 1.5] : tier.fire ? [3, 1.4] : tier.cfg.look === 'bison' ? [2.6, 1.9] : tier.cfg.blister || tier.cfg.motorik ? [2.2, 1.8] : [1.7, 1.4]
+    const breit = Math.max(64, w * ppm), hoch = Math.max(56, h * ppm), b = zuBild(tier.pos)
+    griff.style.width = breit + 'px'
+    griff.style.height = hoch + 'px'
+    griff.style.transform = `translate(${b.x - breit / 2 - (tier.fire ? 0.6 * ppm : 0)}px, ${b.y - hoch + 0.3 * ppm - (tier.zug?.hoch ?? 0) * ppm * 0.8}px)`
+    griff.style.visibility = tier.opacity > 0.5 ? 'visible' : 'hidden'
+  }
+
   // Feste Figuren stehen auf ihren Plätzen im Bild, ihr Fußpunkt ist die Unterkante des Platzes.
   // Plätze im Seiteninhalt zählen so, wie sie ganz oben auf der Seite zu sehen sind.
   function stelleAuf (alle = false) {
     for (const tier of tiere) {
       const el = plaetze[tier.cfg.slug]
-      if (tier.walker && !alle) {
+      if ((tier.walker || tier.versetzt) && !alle) {
         if (weg) continue
         const b = zuBild(tier.pos) // Fenster kleiner geworden: zurück ins Bild holen
         const p = zuBoden(THREE.MathUtils.clamp(b.x, 0, B), THREE.MathUtils.clamp(b.y, 0, S))
         tier.pos.set(p.x, p.y)
+        if (tier.versetzt) { tier.home.copy(tier.pos); if (tier.fire) tier.placeFire() }
         continue
       }
       if (!el) continue
@@ -299,13 +368,14 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   })
   stelleAuf(true)
   beobachter.observe(flaeche)
+  if (nur && tiere[0]) greifbar(tiere[0])
 
   // Stehende Figuren machen Platz, sobald unten die Mailadresse ins Bild kommt
   const kontakt = seite.querySelector('#kontakt')
   function platzMachen () {
     if (!kontakt) return
     const oben = kontakt.getBoundingClientRect().top
-    for (const tier of tiere) if (!tier.walker) tier.fade(!weg && zuBild(tier.home).y > oben ? 0 : 1)
+    for (const tier of tiere) if (!tier.walker && !tier.versetzt) tier.fade(!weg && zuBild(tier.home).y > oben ? 0 : 1)
   }
   window.addEventListener('scroll', platzMachen, { signal: ab.signal, passive: true })
   platzMachen()
@@ -321,6 +391,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
     leer = false
     herd.update(t, dt)
+    if (griff) griffFolgt(tiere[0])
     renderer.render(scene, camera)
   }
   bild()

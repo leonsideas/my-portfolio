@@ -26,6 +26,9 @@ html:has(.seite) { --page-bg: #fff; --brand-red: #131313; }
 .seite .herde { position: fixed; top: 0; left: 0; width: 100%; height: 100lvh; z-index: 10; pointer-events: none; opacity: 0; transition: opacity 600ms ease; }
 .seite .herde.ist-bereit { opacity: 1; }
 .seite .herde canvas { display: block; }
+/* Greiffläche über dem Tier auf Projektseiten und CV */
+.seite .griff { position: absolute; top: 0; left: 0; pointer-events: auto; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.seite .griff.ist-gegriffen { cursor: grabbing; }
 .seite .platz { position: absolute; width: 1px; height: 1px; pointer-events: none; }
 
 @media (max-width: 700px) {

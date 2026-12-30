@@ -14,6 +14,7 @@ import stottern from './filme/stottern.webp'
 import stotternFilm from './filme/stottern.mp4'
 import bison from './filme/bison.webp'
 import bisonFilm from './filme/bison.mp4'
+import lightAtNight from './bilder/lightatnight-titel.webp'
 
 export const STATION_JAHRE: Record<string, string> = {
   Reefresh: '2026', Uebergangsobjekte: '2026', Portfolio: '2026',
@@ -31,7 +32,7 @@ export const INDEX_BILDER: Record<string, string | null> = {
   Kilma: kilma,
   Stottern: stottern,
   Uebersee: bison,
-  LightbyNight: null,
+  LightbyNight: lightAtNight,
 }
 
 export const INDEX_FILME: Record<string, string | undefined> = {

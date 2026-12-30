@@ -214,7 +214,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
   }
 
-  // --- Das Weidetor geht auf: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
+  // --- Die Glocke läutet: Alle laufen aus dem Bild, beim nächsten Mal kommen sie wieder herein --------------
   let weg = false, leer = false
   // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
   function draussen (tier) {

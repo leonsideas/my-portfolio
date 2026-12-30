@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useSiteLanguage } from '../composables/useSiteLanguage'
 
 // ansicht: was die Startseite gerade zeigt (herde = Titel und laufende Tiere, index = Bilder, die Tiere sind weg); sonst leer
@@ -9,6 +9,13 @@ const { language, normalizedPath, text, localizedPath, languagePath } = useSiteL
 
 // Projektseiten liegen als Ordner, ihre Adresse endet mit einem Schrägstrich
 const andereSprache = computed(() => languagePath(language.value === 'de' ? 'en' : 'de') + (normalizedPath.value.startsWith('/works') ? '/' : ''))
+
+// Jeder Klick läutet einmal; der neue Schlüssel startet die Bewegung von vorn
+const gelaeutet = ref(0)
+function laeute(ansicht?: 'herde' | 'index') {
+  gelaeutet.value++
+  emit('ansicht', ansicht === 'index' ? 'herde' : 'index')
+}
 
 // Kontakt führt auf jeder Seite nach unten zur Mailadresse
 function zumKontakt(e: MouseEvent) {
@@ -22,15 +29,18 @@ function zumKontakt(e: MouseEvent) {
   <header class="kopf">
     <component :is="ansicht ? 'h1' : 'p'" class="kopf__name"><a :href="localizedPath('/')">Leon Albers</a></component>
     <p class="kopf__satz">Multimedia Designer</p>
-    <!-- Weidetor, nur auf der Startseite: Offen laufen die Tiere hinaus und die Bilder erscheinen, beim Schließen kommen sie zurück -->
+    <!-- Schafsglocke, nur auf der Startseite: Beim Läuten laufen die Tiere hinaus und die Bilder erscheinen, beim nächsten Mal kommen sie zurück -->
     <button
-      v-if="ansicht" type="button" class="tor" :class="{ 'ist-offen': ansicht === 'index' }"
-      :aria-label="ansicht === 'index' ? text('Weidetor schließen: Titel zeigen, Herde hereinholen', 'Close the gate: show titles, bring the flock back') : text('Weidetor öffnen: Bilder zeigen, Herde hinauslassen', 'Open the gate: show pictures, let the flock out')"
-      @click="emit('ansicht', ansicht === 'index' ? 'herde' : 'index')"
+      v-if="ansicht" type="button" class="glocke"
+      :aria-label="ansicht === 'index' ? text('Glocke läuten: Titel zeigen, Herde hereinholen', 'Ring the bell: show titles, bring the flock back') : text('Glocke läuten: Bilder zeigen, Herde hinausschicken', 'Ring the bell: show pictures, send the flock out')"
+      @click="laeute(ansicht)"
     >
-      <svg viewBox="0 0 44 28" width="44" height="28" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path stroke-width="3.4" d="M4 4v21M40 4v21" />
-        <path class="tor__fluegel" stroke-width="1.9" d="M8.5 8.5h27v13h-27zM8.5 15h27M8.5 21.5l27-13" />
+      <svg :key="gelaeutet" :class="{ laeutet: gelaeutet }" viewBox="0 0 32 28" width="36" height="31.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="glocke__kloeppel" fill="currentColor" stroke="none" d="M13.2 23.8a2.8 2.8 0 0 0 5.6 0z" />
+        <path stroke-width="1.8" d="M12.8 7.2V5.4a3.2 3.2 0 0 1 6.4 0v1.8" />
+        <path fill="currentColor" stroke="none" d="M12.4 7.6h7.2c1.7 0 2.9 1 3.2 2.7.6 3.7 1.5 6.9 3.2 10H6c1.7-3.1 2.6-6.3 3.2-10 .3-1.7 1.5-2.7 3.2-2.7z" />
+        <path stroke-width="2" d="M5.4 21.7h21.2" />
+        <path stroke="#fff" stroke-width="1.3" d="M12.3 11c-.4 2.4-.9 4.5-1.7 6.6" />
       </svg>
     </button>
     <nav class="kopf__nav">
@@ -58,13 +68,27 @@ function zumKontakt(e: MouseEvent) {
 .kopf__name { font-weight: 500 !important; }
 .kopf__satz { grid-column: 2 / span 2; }
 .kopf__nav { grid-column: 5; display: flex; justify-content: flex-end; gap: 18px; }
-.tor { display: flex; align-items: center; justify-self: start; margin: -8px; padding: 8px !important; }
-.tor svg { flex: none; overflow: visible; }
-.tor__fluegel { transform-origin: 6px 15px; transition: transform 520ms cubic-bezier(0.3, 1.3, 0.5, 1); }
-.tor.ist-offen .tor__fluegel { transform: scaleX(0.44) skewY(16deg); }
+.glocke { display: flex; align-items: center; justify-self: start; margin: -8px; padding: 8px !important; }
+.glocke svg { flex: none; overflow: visible; transform-origin: 50% 12%; }
+.glocke__kloeppel { transform-origin: 16px 8px; }
+.laeutet { animation: laeuten 1100ms ease-in-out; }
+.laeutet .glocke__kloeppel { animation: kloeppel 1100ms ease-in-out; }
 @media (hover: hover) {
-  .tor:hover .tor__fluegel { transform: scaleX(0.86) skewY(5deg); }
-  .tor.ist-offen:hover .tor__fluegel { transform: scaleX(0.6) skewY(12deg); }
+  .glocke svg { transition: transform 260ms cubic-bezier(0.3, 1.3, 0.5, 1); }
+  .glocke:hover svg { transform: rotate(-9deg); }
+}
+@keyframes laeuten {
+  14% { transform: rotate(20deg); }
+  32% { transform: rotate(-16deg); }
+  50% { transform: rotate(11deg); }
+  67% { transform: rotate(-7deg); }
+  83% { transform: rotate(3deg); }
+}
+@keyframes kloeppel {
+  20% { transform: rotate(-16deg); }
+  38% { transform: rotate(14deg); }
+  56% { transform: rotate(-10deg); }
+  74% { transform: rotate(6deg); }
 }
 .kopf__nav a:hover, .kopf__nav a[aria-current] { text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -74,11 +98,12 @@ function zumKontakt(e: MouseEvent) {
 @media (max-width: 700px) {
   .kopf { grid-template-columns: 1fr auto; row-gap: 2px; align-content: center; }
   .kopf__satz { grid-column: 1; grid-row: 2; color: var(--leise); }
-  .tor { grid-column: 2; grid-row: 2; justify-self: end; margin-right: -10px; } /* Pfosten schließt mit dem Rand ab */
-  .tor svg { width: 38px; height: 24px; }
+  .glocke { grid-column: 2; grid-row: 2; justify-self: end; margin-right: -12px; } /* Glocke schließt mit dem Rand ab */
+  .glocke svg { width: 29px; height: 25.4px; }
   .kopf__nav { grid-column: 2; grid-row: 1; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tor__fluegel { transition: none; }
+  .glocke svg { transition: none; }
+  .laeutet, .laeutet .glocke__kloeppel { animation: none; }
 }
 </style>

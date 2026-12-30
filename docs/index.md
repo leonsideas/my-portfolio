@@ -1,11 +1,7 @@
 ---
-layout: home
-title: Leon Albers – Creative Designer
+layout: empty
+title: Leon Albers – Multimedia Designer
 titleTemplate: false
-description: Creative Designer für Konzept, Storytelling und medienübergreifende Umsetzung.
+description: Multimedia Designer für Konzept, Storytelling und medienübergreifende Umsetzung.
 image: /images/Kontakt.webp
 ---
-
-<script setup>
-
-</script>

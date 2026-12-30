@@ -1,111 +1,43 @@
 <script setup lang="ts">
+import { computed, onMounted } from 'vue'
 import { useData, useRoute } from 'vitepress'
-import NavBar from './components/NavBar.vue'
-import WorkPage from './components/WorkPage.vue'
-import DeichHerde from './components/DeichHerde.vue'
-import AboutPage from './components/AboutPage.vue'
-import SiteFooter from './components/SiteFooter.vue'
-import ProjectOpeningTransition from './components/ProjectOpeningTransition.vue'
-import { computed } from 'vue'
+import SeiteStart from './seiten/SeiteStart.vue'
+import SeiteProjekt from './seiten/SeiteProjekt.vue'
+import SeiteCv from './seiten/SeiteCv.vue'
+import SeiteKontakt from './seiten/SeiteKontakt.vue'
+import SeiteRechtliches from './seiten/SeiteRechtliches.vue'
+import { STATION_JAHRE } from './seiten/projekte'
 import { useSiteLanguage } from './composables/useSiteLanguage'
 
-const { frontmatter } = useData()
+const { page } = useData()
 const route = useRoute()
+const { normalizedPath, localizedPath } = useSiteLanguage()
 
-const { normalizedPath } = useSiteLanguage()
-
-// ✅ NEU: About-Route umgestellt auf /Uebermich
-// ✅ Alias: /about bleibt erstmal gültig
-const isAboutPage = computed(() =>
-  normalizedPath.value.startsWith('/uebermich') || normalizedPath.value.startsWith('/about')
-)
-
-const isWorkPage = computed(() => {
-  if (normalizedPath.value.startsWith('/works/')) return true
-  // ✅ SSR-safe: window nur im Browser
-  if (typeof window === 'undefined') return false
-  const params = new URLSearchParams(window.location.search)
-  if (params.has('id')) return true
-  // ✅ Jeder Pfad der nicht bekannt ist → WorkPage
-  const knownPaths = ['/', '/about', '/uebermich', '/cv', '/kontakt', '/rechtliches']
-  const path = normalizedPath.value.replace(/\/$/, '') || '/'
-  return !knownPaths.some(p => path === p || path.startsWith(p + '/'))
+const projekt = computed(() => {
+  const slug = normalizedPath.value.match(/^\/works\/([^/]+)$/)?.[1]
+  return slug && slug in STATION_JAHRE ? slug : null
 })
 
-const isEmptyLayout = computed(() => frontmatter.value.layout === 'empty')
+// Unbekannte Adressen und /works/ zeigen die Startseite
+const seite = computed(() => {
+  if (page.value.isNotFound) return SeiteStart
+  switch (normalizedPath.value) {
+    case '/uebermich': return SeiteCv
+    case '/kontakt': return SeiteKontakt
+    case '/rechtliches': return SeiteRechtliches
+    default: return SeiteStart
+  }
+})
 
-const currentPageComponent = computed(() => {
-  // Startseite: die Projekt-Herde auf dem Deich (vorher: WorkStack mit der gerahmten Galerie)
-  if (frontmatter.value.layout === 'home') return DeichHerde
-  if (isWorkPage.value) return WorkPage
-  if (isAboutPage.value) return AboutPage
-  return null
+// Adressen aus früheren Fassungen: /?id=Kilma, /Kilma, /cv und /about
+onMounted(() => {
+  const name = new URLSearchParams(location.search).get('id') ?? normalizedPath.value.slice(1)
+  if (name in STATION_JAHRE) location.replace(localizedPath(`/works/${name}/`))
+  else if (name === 'cv' || name === 'about') location.replace(localizedPath('/uebermich'))
 })
 </script>
 
 <template>
-  <!-- Spezialfall: Seiten mit layout: empty (z.B. contact) -->
-  <template v-if="isEmptyLayout">
-    <div class="site-shell min-h-screen font-plexsans text-black">
-      <NavBar :class="{ 'is-workpage': isWorkPage }" />
-      <Content class="empty-layout-content" />
-      <SiteFooter />
-    </div>
-  </template>
-
-  <!-- Nur die Startseite dreht ihren Seitenraum am Handy (DeichHerde.vue). -->
-  <template v-else>
-    <div class="site-shell min-h-screen font-plexsans text-black">
-      <NavBar :class="{ 'is-workpage': isWorkPage }" />
-
-      <!-- Für WorkPage: full-bleed rendern, ohne Wrapper/Padding -->
-      <component
-        v-if="currentPageComponent && isWorkPage"
-        :is="currentPageComponent"
-        :key="route.path"
-      />
-
-      <!-- Für alle anderen Seiten -->
-      <div
-        v-else
-        :class="[
-          'page-content',
-          'min-h-[calc(100vh-4rem)]'
-        ]"
-      >
-        <main
-          :class="[
-            !isAboutPage
-              ? 'mx-auto w-full max-w-6xl px-4 sm:px-6 lg:px-8 py-8'
-              : 'w-full h-full'
-          ]"
-        >
-          <component
-            v-if="currentPageComponent"
-            :is="currentPageComponent"
-            :key="route.path"
-          />
-          <Content
-            v-else
-            class="prose prose-base md:prose-lg lg:prose-xl max-w-none mt-8"
-          />
-        </main>
-      </div>
-
-      <!-- Projektseiten bringen ihre eigene Fusszeile mit -->
-      <SiteFooter v-if="!isWorkPage" />
-    </div>
-  </template>
-  <ProjectOpeningTransition />
+  <SeiteProjekt v-if="projekt" :key="route.path" :slug="projekt" />
+  <component :is="seite" v-else :key="route.path" />
 </template>
-
-<style scoped>
-.page-content {
-  background: var(--page-bg);
-}
-
-.empty-layout-content {
-  margin: 0;
-  padding: 0;
-}
-</style>

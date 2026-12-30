@@ -10,7 +10,7 @@
   --farbe-violett: rgb(41.983% 1.4633% 59.555%);
   --pantone-royal-purple: #603f83; /* 19-3642 TCX, Kontaktbild (Filter in Contact.vue) */
   --brand-red: var(--farbe-violett);
-  --page-bg: var(--farbe-gelb);
+  --page-bg: #fff; /* alle Seiten sind weiß, siehe seiten/basis.css */
   --cream: #f2efe9;
   --raster-black: #14100e;
 }

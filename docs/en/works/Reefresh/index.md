@@ -18,6 +18,8 @@ imageCaptions:
   - "The reefresh.org start screen with its speculative future corals."
   - "The interactive archive: 3D corals and a timeline of their possible evolution."
   - "Drawing station with a coral template, pencils and a collection box for the contributions."
+  - "BINOMIALS – official exhibition flyer, outside. Source: 9ISDSC."
+  - "BINOMIALS – inside with the exhibition text and participating artists. Source: 9ISDSC."
 ---
 
 # REEFRESH – MAYBE NEXT TIME

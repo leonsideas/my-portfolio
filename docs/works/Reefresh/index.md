@@ -18,6 +18,8 @@ imageCaptions:
   - "Startansicht von reefresh.org mit den spekulativen Zukunftskorallen."
   - "Das interaktive Archiv: 3D-Korallen und ein Zeitstrahl ihrer möglichen Entwicklung."
   - "Zeichenstation mit Korallenvorlage, Stiften und einer Sammelbox für die Entwürfe."
+  - "BINOMIALS – offizieller Ausstellungsflyer, Außenseite. Quelle: 9ISDSC."
+  - "BINOMIALS – Innenseite mit Ausstellungstext und beteiligten Künstler:innen. Quelle: 9ISDSC."
 ---
 
 # REEFRESH – MAYBE NEXT TIME

@@ -11,7 +11,6 @@ import { fontClassBySlug } from '../data/projectTypography'
 import { useProjekte } from './useProjekte'
 import { vorladen } from './dateien.js'
 
-
 const projekte = useProjekte()
 const seitenwechsel = useSeitenwechsel()
 
@@ -21,7 +20,6 @@ const FESTE = ['Moi', 'Uebergangsobjekte', 'Migration', 'LightbyNight']
 const seite = ref<HTMLElement | null>(null)
 const flaeche = ref<HTMLElement | null>(null)
 const wieseTeil = ref<HTMLElement | null>(null)
-const reihenPlatz = ref<HTMLElement | null>(null)
 const bereit = ref(false)
 const aktiv = ref<string | null>(null)
 const imIndex = ref(false)
@@ -41,7 +39,7 @@ onMounted(async () => {
     const { starteWiese } = await import('./wiese.js')
     if (abbruch.signal.aborted) return
     const plaetze = Object.fromEntries(FESTE.map(s => [s, flaeche.value!.querySelector(`[data-platz="${s}"]`)]))
-    wiese = await starteWiese({ seite: seite.value, flaeche: flaeche.value, plaetze, assets: withBase('/deich/'), abbruch: abbruch.signal, folge: projekte.value.map(p => p.slug), reihenPlatz: reihenPlatz.value })
+    wiese = await starteWiese({ seite: seite.value, flaeche: flaeche.value, plaetze, assets: withBase('/deich/'), abbruch: abbruch.signal })
     if (imIndex.value) wiese?.pfeife(true, true)
     bereit.value = !!wiese
   } catch (e) {
@@ -96,12 +94,12 @@ function messe() {
 async function wechsle(ziel: 'herde' | 'index') {
   aktiv.value = null
   await nextTick()
-  const gescrollt = seite.value!.scrollTop
+  const gescrollt = window.scrollY
   imIndex.value = ziel === 'index'
   await nextTick()
   // Zurück zur Herde geht es nach oben. Die Bilder starten trotzdem dort, wo sie gerade zu sehen waren.
   if (ziel === 'herde' && gescrollt) {
-    seite.value!.scrollTop = 0
+    window.scrollTo(0, 0)
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       wieseTeil.value!.querySelector('.bilder')!.animate(
         [{ transform: `translateY(${-gescrollt}px)` }, { transform: 'none' }],
@@ -146,8 +144,6 @@ async function wechsle(ziel: 'herde' | 'index') {
       </section>
     </main>
 
-    <!-- Hier stellt sich die Herde nach dem Pfiff auf: über der Mailadresse, bis dahin am unteren Bildrand -->
-    <div ref="reihenPlatz" class="reihe" :class="{ 'ist-da': imIndex }" aria-hidden="true" />
     <SeiteFuss />
 
     <div ref="flaeche" class="herde" :class="{ 'ist-bereit': bereit }" aria-hidden="true">
@@ -158,7 +154,7 @@ async function wechsle(ziel: 'herde' | 'index') {
 
 <style scoped>
 /* Zehn Zeilen füllen genau den ersten Bildschirm. Titel und Bilder liegen übereinander, sichtbar ist immer eins davon. */
-.wiese { display: grid; align-items: start; --zeile: clamp(48px, calc((100dvh - 52px - 28px) / 10), 112px); position: relative; --hoch: max(calc(100dvh - 52px), calc(var(--zeile) * 10 + 28px)); min-height: var(--hoch); padding: 4px var(--rand) 24px; }
+.wiese { display: grid; align-items: start; --zeile: clamp(48px, calc((100svh - var(--kopf) - 28px) / 10), 112px); position: relative; --hoch: max(calc(100svh - var(--kopf)), calc(var(--zeile) * 10 + 28px)); min-height: var(--hoch); padding: 4px var(--rand) 24px; }
 .woerter, .bilder { grid-area: 1 / 1; min-width: 0; }
 .woerter { display: grid; justify-items: start; }
 .woerter a { display: flex; align-items: center; gap: 20px; height: var(--zeile); transition: color 140ms ease; }
@@ -173,10 +169,10 @@ async function wechsle(ziel: 'herde' | 'index') {
 .wort__eigen.font-stottern { margin-right: -0.26em; } /* Leerraum, den diese Schrift hinter jedem Buchstaben mitbringt */
 .ist-aktiv .wort__eigen, .ist-aktiv .wort__daten { visibility: visible; }
 
-.platz[data-platz="Moi"] { left: 47%; top: 67%; }
-.platz[data-platz="Uebergangsobjekte"] { left: 85%; top: 40%; }
-.platz[data-platz="Migration"] { left: 72%; top: 68%; }
-.platz[data-platz="LightbyNight"] { left: 86%; top: 93%; }
+.platz[data-platz="Moi"] { left: 47%; top: 67svh; }
+.platz[data-platz="Uebergangsobjekte"] { left: 85%; top: 40svh; }
+.platz[data-platz="Migration"] { left: 72%; top: 68svh; }
+.platz[data-platz="LightbyNight"] { left: 86%; top: 93svh; }
 
 /* Gleich große Bilder, versetzt über die ganze Seite: abwechselnd drei und zwei pro Reihe */
 .bilder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 64px var(--spalte); padding: 24px 0 72px; }
@@ -195,9 +191,6 @@ async function wechsle(ziel: 'herde' | 'index') {
 .werk a.ist-aktiv img { filter: none; }
 .werk__bild video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 260ms ease; }
 .werk a.ist-aktiv video { opacity: 1; }
-
-.reihe { position: sticky; bottom: 0; z-index: 4; height: 0; background: #fff; transition: height 720ms cubic-bezier(0.6, 0, 0.15, 1); }
-.reihe.ist-da { height: var(--reihe, 0); margin-bottom: 40px; }
 
 /* Verwandlung */
 .wort { transform-origin: 0 0; }
@@ -222,16 +215,15 @@ async function wechsle(ziel: 'herde' | 'index') {
 .ist-bewegt.ist-index .werk__zeile { transition-delay: 640ms; }
 
 @media (max-width: 700px) {
-  /* Unter den Wörtern bleibt Wiese frei für die festen Figuren */
-  .wiese { --zeile: 46px; min-height: 794px; overflow-x: clip; }
-  .wort { font-size: 34px; }
+  /* Der längste Titel füllt die Breite, die festen Figuren stehen neben den kurzen */
+  .wort { font-size: min(calc(var(--zeile) * 0.86), 10.8vw); }
   .wort__daten { font-size: 12px; }
   .wort__format { display: none; }
   .woerter a { gap: 12px; }
-  .platz[data-platz="Moi"] { left: 24%; top: 80%; }
-  .platz[data-platz="Uebergangsobjekte"] { left: 73%; top: 80%; }
-  .platz[data-platz="Migration"] { left: 25%; top: 97%; }
-  .platz[data-platz="LightbyNight"] { left: 78%; top: 97%; }
+  .platz[data-platz="Moi"] { left: 42%; top: 71svh; }
+  .platz[data-platz="Uebergangsobjekte"] { left: 80%; top: 19svh; }
+  .platz[data-platz="Migration"] { left: 78%; top: 60svh; }
+  .platz[data-platz="LightbyNight"] { left: 80%; top: 89svh; }
 
   .bilder { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 8px 0 40px; }
   .werk:nth-child(n) { grid-column: auto; }
@@ -239,7 +231,6 @@ async function wechsle(ziel: 'herde' | 'index') {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .reihe { transition: none; }
   .wiese :is(ul, a, .wort, .werk__bild, .werk__zeile, img) { transition: none !important; }
 }
 </style>

@@ -28,7 +28,7 @@
 }
 
 html {
-  overflow-x: hidden;
+  overflow-x: clip;
   max-width: 100%;
 }
 
@@ -37,17 +37,8 @@ body {
   color: #000000;
   margin: 0;
   padding: 0;
-  overflow-x: hidden;
   max-width: 100%;
   background: var(--page-bg);
-}
-
-/* Home, Über mich, Kontakt, Carousel: kein Body-Scroll – alles soll auf einen Blick sichtbar sein.
-   Projekt-Detailseiten (html.is-workpage) scrollen weiterhin im inneren Container. */
-html:not(.is-workpage),
-html:not(.is-workpage) body {
-  overflow-y: hidden;
-  height: 100dvh;
 }
 
 /* Dotted background */

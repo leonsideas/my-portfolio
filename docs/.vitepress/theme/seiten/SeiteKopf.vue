@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useSiteLanguage } from '../composables/useSiteLanguage'
 
-// ansicht: was die Startseite gerade zeigt (herde = Titel und laufende Tiere, index = Bilder und Tiere in einer Reihe); sonst leer
+// ansicht: was die Startseite gerade zeigt (herde = Titel und laufende Tiere, index = Bilder, die Tiere sind weg); sonst leer
 defineProps<{ ansicht?: 'herde' | 'index'; cv?: boolean }>()
 const emit = defineEmits<{ ansicht: [ziel: 'herde' | 'index'] }>()
 const { language, normalizedPath, text, localizedPath, languagePath } = useSiteLanguage()
@@ -12,11 +12,9 @@ const andereSprache = computed(() => languagePath(language.value === 'de' ? 'en'
 
 // Kontakt führt auf jeder Seite nach unten zur Mailadresse
 function zumKontakt(e: MouseEvent) {
-  const seite = (e.currentTarget as Element).closest('.seite')
-  if (!seite) return
   e.preventDefault()
-  seite.scrollTo({ top: seite.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-  seite.querySelector<HTMLElement>('#kontakt a')?.focus({ preventScroll: true })
+  window.scrollTo({ top: document.documentElement.scrollHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  document.querySelector<HTMLElement>('#kontakt a')?.focus({ preventScroll: true })
 }
 </script>
 
@@ -24,11 +22,11 @@ function zumKontakt(e: MouseEvent) {
   <header class="kopf">
     <component :is="ansicht ? 'h1' : 'p'" class="kopf__name"><a :href="localizedPath('/')">Leon Albers</a></component>
     <p class="kopf__satz">Multimedia Designer</p>
-    <!-- Hirtenpfeife: Ein Pfiff ruft die Herde unter die Bilder, der nächste lässt sie wieder laufen -->
+    <!-- Hirtenpfeife: Beim Pfiff läuft die Herde aus dem Bild und die Bilder erscheinen, beim nächsten kommt sie zurück -->
     <component
       :is="ansicht ? 'button' : 'a'" class="pfeife" :type="ansicht ? 'button' : undefined"
       :href="ansicht ? undefined : localizedPath('/') + '#index'"
-      :aria-label="ansicht === 'index' ? text('Noch einmal pfeifen: Titel zeigen, Herde laufen lassen', 'Whistle again: show titles, let the flock roam') : text('Pfeifen: Bilder zeigen, Herde aufstellen', 'Whistle: show pictures, line up the flock')"
+      :aria-label="ansicht === 'index' ? text('Noch einmal pfeifen: Titel zeigen, Herde zurückrufen', 'Whistle again: show titles, call the flock back') : text('Pfeifen: Bilder zeigen, Herde wegschicken', 'Whistle: show pictures, send the flock away')"
       :class="{ 'hat-gepfiffen': ansicht === 'index' }"
       @click="ansicht && emit('ansicht', ansicht === 'index' ? 'herde' : 'index')"
     >
@@ -54,7 +52,7 @@ function zumKontakt(e: MouseEvent) {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   column-gap: var(--spalte);
   align-items: center;
-  height: 52px;
+  height: var(--kopf);
   padding: 0 var(--rand);
   background: #fff;
   box-shadow: 0 -2px #fff;
@@ -76,7 +74,7 @@ function zumKontakt(e: MouseEvent) {
   .kopf__satz { font-size: 14px; }
 }
 @media (max-width: 700px) {
-  .kopf { grid-template-columns: 1fr auto; row-gap: 2px; height: 72px; align-content: center; }
+  .kopf { grid-template-columns: 1fr auto; row-gap: 2px; align-content: center; }
   .kopf__satz { grid-column: 1; grid-row: 2; color: var(--leise); }
   .pfeife { grid-column: 2; grid-row: 2; justify-self: end; }
   .kopf__nav { grid-column: 2; grid-row: 1; gap: 14px; }

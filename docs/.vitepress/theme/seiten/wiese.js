@@ -14,13 +14,12 @@ const MITTE_Y = 8 // Mitte des Bereichs, in dem herde.js laufen lässt (siehe la
 const b2t = (x, y, z) => new THREE.Vector3(x, z, -y)
 
 // nur: Slug, wenn nur das Tier eines Projekts erscheinen soll (Projektseiten)
-// folge: Reihenfolge der Projekte, wenn die Herde sich nach dem Pfiff aufstellt, reihenPlatz: Element, auf dem sie dann steht
-// seite: scrollendes Element, flaeche: Element für das Canvas, plaetze: { slug: Element } für die festen Figuren
-export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, nur, folge = [], reihenPlatz }) {
+// seite: Element der ganzen Seite, flaeche: feststehendes Element für das Canvas, plaetze: { slug: Element } für die festen Figuren
+export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, nur }) {
   const Q = qualitaet()
   const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches
   const ab = new AbortController()
-  let aus = false, raf = 0, B = 1, H = 1, ppm = 90
+  let aus = false, raf = 0, B = 1, H = 1, S = 1, ppm = 90
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
   renderer.setClearColor(0xffffff, 0)
@@ -29,6 +28,10 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFSoftShadowMap
   flaeche.append(renderer.domElement)
+  // Sichtbare Höhe S: auf dem Handy ohne den Streifen, den die Adressleiste verdeckt
+  const sicht = document.createElement('i')
+  sicht.style.cssText = 'position:absolute;top:0;height:100svh'
+  flaeche.append(sicht)
 
   const scene = new THREE.Scene()
   const pmrem = new THREE.PMREMGenerator(renderer)
@@ -40,7 +43,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   const sonne = new THREE.DirectionalLight(0xffffff, 2.3)
   sonne.castShadow = true
   sonne.shadow.mapSize.set(Q.schatten, Q.schatten)
-  Object.assign(sonne.shadow.camera, { left: -13, right: 13, top: 13, bottom: -13, near: 1, far: 60 })
+  Object.assign(sonne.shadow.camera, { near: 1, far: 60 }) // Ausschnitt: siehe groesse()
   sonne.shadow.bias = -0.0004
   sonne.shadow.normalBias = 0.02
   scene.add(sonne, sonne.target)
@@ -55,9 +58,13 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   const zuBild = (p) => ({ x: B / 2 - p.x * ppm, y: p.y * ppm * SIN })
 
   function groesse () {
-    B = seite.clientWidth
-    H = seite.clientHeight
-    ppm = THREE.MathUtils.clamp(B * 0.066, 56, 112)
+    B = flaeche.clientWidth
+    H = flaeche.clientHeight
+    S = Math.min(H, sicht.offsetHeight || H)
+    ppm = Math.min(112, Math.max(B * 0.066, 9.4 + B * 0.055)) // auf dem Handy kleiner: 30 bei 375 px
+    const weite = Math.max(13, 0.75 * (B / 2 + H / 2 / SIN) / ppm + 1.5) // Schatten bis in alle Ecken
+    Object.assign(sonne.shadow.camera, { left: -weite, right: weite, top: weite, bottom: -weite })
+    sonne.shadow.camera.updateProjectionMatrix()
     renderer.setSize(B, H)
     Object.assign(camera, { left: -B / 2 / ppm, right: B / 2 / ppm, top: H / 2 / ppm, bottom: -H / 2 / ppm })
     camera.updateProjectionMatrix()
@@ -92,6 +99,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     renderer.dispose()
     renderer.forceContextLoss()
     renderer.domElement.remove()
+    sicht.remove()
   }
   const beobachter = new ResizeObserver(() => { groesse(); stelleAuf(); platzMachen() })
   abbruch.addEventListener('abort', stop)
@@ -147,8 +155,8 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
 
   // Irgendwo im Bild, auch auf den Wörtern. Große Tiere halten mehr Abstand zum Rand.
   const abstand = (tier) => Math.min(B * 0.25, tier.radius * 1.5 * ppm)
-  const zufallsort = (tier) => { const a = abstand(tier); return zuBoden(a + Math.random() * (B - 2 * a), H * (0.16 + Math.random() * 0.79)) }
-  const imBild = (tier, p) => { const b = zuBild(p), a = abstand(tier); return b.x > a && b.x < B - a && b.y > H * 0.15 && b.y < H * 0.96 }
+  const zufallsort = (tier) => { const a = abstand(tier); return zuBoden(a + Math.random() * (B - 2 * a), S * (0.16 + Math.random() * 0.79)) }
+  const imBild = (tier, p) => { const b = zuBild(p), a = abstand(tier); return b.x > a && b.x < B - a && b.y > S * 0.15 && b.y < S * 0.96 }
   // Nächstes Ziel liegt grob in Laufrichtung, so entstehen Bögen statt Zickzack. Am Rand wird umgedreht.
   function naechsterOrt (tier) {
     const y = tier.pos.y + (tier.versatz ?? 0)
@@ -173,7 +181,6 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     const original = tier.update
     tier.versatz = 0
     const takt = 0.45 + Math.random() * 0.3, phase = Math.random() * 6.28, mitte = new THREE.Vector2()
-    tier.gross = 1
     tier.ruheBlick = tier.heading
     // herde.js begrenzt y auf den Deichhang. Für die Berechnung rückt deshalb alles kurz in dessen Mitte.
     tier.update = function (t, dt, herde) {
@@ -192,7 +199,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
       tier.target.y += v
       for (const o of herde) o.pos.y += v
       tier.place()
-      reiheSchritt(tier, t, dt)
+      fahrtSchritt(tier, dt, t)
     }
     if (!tier.walker) return
     tier.decide = function (t) {
@@ -206,82 +213,54 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
   }
 
-  // --- Pfiff: Alle stellen sich in einer Reihe am unteren Bildrand auf --------------
-  let reihe = false, angehoben = 0 // so weit steht der Platz schon über dem unteren Bildrand (Boden-Einheiten)
-  const breite = (tier) => (tier.sprite ? Math.abs(tier.sprite.scale.x) : tier.fire ? 3 : tier.cfg.look === 'bison' ? 2.6 : tier.cfg.blister || tier.cfg.motorik ? 2.1 : 1.6)
-  function reihenPlaetze () {
-    const alle = [...tiere].sort((a, b) => folge.indexOf(a.cfg.slug) - folge.indexOf(b.cfg.slug))
-    const luft = 0.3, summe = alle.reduce((n, t) => n + breite(t), 0) + luft * (alle.length - 1)
-    const k = Math.min(0.72, (B - 28) / ppm / summe)
-    seite.style.setProperty('--reihe', Math.round((1.85 * k + 0.12) * ppm) + 'px')
-    let x = B / 2 - summe * k * ppm / 2
-    return new Map(alle.map((tier) => {
-      const w = breite(tier) * k * ppm
-      const mitte = x + w / 2 + (tier.fire ? 0.62 * k * ppm : 0) // das Feuer liegt links neben seinem Schaf
-      x += w + luft * k * ppm
-      return [tier, { ...zuBoden(mitte, H - (0.4 * k + 0.05) * ppm), k }]
-    }))
+  // --- Pfiff: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
+  let weg = false, leer = false
+  // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
+  function draussen (tier) {
+    const b = zuBild(tier.pos)
+    return zuBoden(b.x < B / 2 ? -3.4 * ppm : B + 3.4 * ppm, b.y + (ruhig ? 0 : (Math.random() - 0.5) * S * 0.08))
   }
-  // Jedes Tier läuft auf eigenem Weg zu seinem Platz, Figuren ohne Beine hüpfen wie Spielzeug
-  function schickeLos (tier, ziel, k, inReihe, t, sofort) {
+  // Jedes Tier läuft auf eigenem Weg, Figuren ohne Beine hüpfen wie Spielzeug
+  function schickeLos (tier, ziel, t, sofort) {
     const weit = Math.hypot(ziel.x - tier.pos.x, ziel.y - tier.pos.y)
     tier.fahrt = {
-      von: tier.pos.clone(), nach: new THREE.Vector2(ziel.x, ziel.y), kVon: tier.gross, kNach: k, inReihe, weit,
-      start: t + (sofort ? 0 : Math.random() * 0.25), dauer: sofort || ruhig ? 0.001 : 0.9 + weit / 7,
+      von: tier.pos.clone(), nach: new THREE.Vector2(ziel.x, ziel.y), weit, fertig: false,
+      start: t + (sofort ? 0 : Math.random() * 0.25), dauer: sofort || ruhig ? 0.001 : 0.8 + Math.min(weit / 7, 2.2),
     }
-    tier.mode = 'reihe' // eigener Zustand: herde.js spielt nur die Animation weiter
+    tier.mode = 'fahrt' // eigener Zustand: herde.js spielt nur die Animation weiter
     tier.until = Infinity
   }
-  function reiheSchritt (tier, t, dt) {
+  function fahrtSchritt (tier, dt, t) {
     const f = tier.fahrt
-    if (f) {
-      const p = THREE.MathUtils.clamp((t - f.start) / f.dauer, 0, 1), e = p * p * (3 - 2 * p)
-      const laeuft = p > 0 && p < 1 && f.weit > 0.3
-      tier.pos.lerpVectors(f.von, f.nach, e)
-      if (f.inReihe) tier.pos.y -= angehoben * e
-      tier.gross = f.kVon + (f.kNach - f.kVon) * e
-      if (tier.walker) {
-        const tempo = f.weit / f.dauer * 6 * p * (1 - p)
-        if (laeuft) {
-          tier.turnTo(Math.atan2(f.nach.y - f.von.y, f.nach.x - f.von.x), dt, 9)
-          tier.play('trot', 0.2)
-          tier.actions?.trot.setEffectiveTimeScale(THREE.MathUtils.clamp(tempo / tier.gait.trot / tier.gross, 0.5, 2.6))
-        } else if (p >= 1) {
-          if (f.inReihe) tier.turnTo(Math.PI - 0.32, ruhig ? 1 : dt, 6)
-          tier.play('idle', 0.3)
-        }
-        if (tier.sprite) tier.updateSprite(t, laeuft || f.inReihe)
-      }
-      tier.place()
-      if (laeuft && !tier.walker) tier.group.position.y += Math.abs(Math.sin(p * Math.PI * Math.max(2, Math.round(f.weit * 0.9)))) * 0.35 * tier.gross
-      if (p >= 1 && !f.inReihe) {
-        tier.fahrt = null
-        tier.mode = 'idle'
-        tier.until = tier.walker ? t + Math.random() * 0.8 : 1e9
-      }
+    if (!f) return
+    const p = THREE.MathUtils.clamp((t - f.start) / f.dauer, 0, 1), e = p * p * (3 - 2 * p)
+    const laeuft = p > 0 && p < 1 && f.weit > 0.3
+    tier.pos.lerpVectors(f.von, f.nach, e)
+    if (tier.walker) {
+      if (laeuft) {
+        tier.turnTo(Math.atan2(f.nach.y - f.von.y, f.nach.x - f.von.x), dt, 9)
+        tier.play('trot', 0.2)
+        tier.actions?.trot.setEffectiveTimeScale(THREE.MathUtils.clamp(f.weit / f.dauer * 6 * p * (1 - p) / tier.gait.trot, 0.5, 2.6))
+      } else if (p >= 1) tier.play('idle', 0.3)
+      if (tier.sprite) tier.updateSprite(t, laeuft)
     }
-    // Hüpfer, wenn auf das Bild dazu gezeigt wird
-    const h = (t - (tier.huepft ?? -9)) / 0.42
-    if (h < 1) tier.group.position.y += Math.sin(h * Math.PI) * 0.5 * tier.gross
-    tier.group.scale.setScalar(tier.gross)
-    if (tier.fire) {
-      tier.fire.position.copy(b2t(tier.pos.x + 1.05 * tier.gross, tier.pos.y - 0.3 * tier.gross, 0))
-      tier.fire.scale.setScalar(tier.gross)
-    }
-    tier.voegel?.forEach((v) => { v.perch.scale.setScalar(tier.gross); v.flyer.scale.setScalar(tier.gross) })
+    tier.fire?.position.copy(b2t(tier.pos.x + 1.05, tier.pos.y - 0.3, 0))
+    tier.place()
+    if (laeuft && !tier.walker) tier.group.position.y += Math.abs(Math.sin(p * Math.PI * Math.max(2, Math.round(f.weit * 0.9)))) * 0.35
+    if (p < 1) return
+    f.fertig = true
+    if (weg) return
+    tier.fahrt = null
+    tier.mode = 'idle'
+    tier.until = tier.walker ? t + Math.random() * 0.8 : 1e9
   }
   function pfeife (an, sofort = false) {
-    if (an === reihe) return
-    reihe = an
+    if (an === weg) return
+    weg = an
     const t = clock.elapsedTime
-    if (an) for (const [tier, z] of reihenPlaetze()) schickeLos(tier, z, z.k, true, t, sofort)
-    else {
-      for (const tier of tiere) {
-        // Vom Rand ins Bild hineinlaufen, danach übernimmt wieder jedes Tier selbst
-        const b = zuBild(tier.pos)
-        const ziel = tier.walker ? zuBoden(THREE.MathUtils.clamp(b.x + (Math.random() - 0.5) * B * 0.5, B * 0.12, B * 0.88), H * (0.3 + Math.random() * 0.55)) : tier.home
-        schickeLos(tier, ziel, 1, false, t, sofort)
-      }
+    for (const tier of tiere) {
+      const herein = () => tier.walker ? zuBoden(B * (0.14 + Math.random() * 0.72), S * (0.2 + Math.random() * 0.7)) : tier.home
+      schickeLos(tier, an ? draussen(tier) : herein(), t, sofort)
     }
     platzMachen()
   }
@@ -289,54 +268,58 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   // Feste Figuren stehen auf ihren Plätzen im Bild, ihr Fußpunkt ist die Unterkante des Platzes.
   // Plätze im Seiteninhalt zählen so, wie sie ganz oben auf der Seite zu sehen sind.
   function stelleAuf (alle = false) {
-    const s = seite.getBoundingClientRect()
     for (const tier of tiere) {
       const el = plaetze[tier.cfg.slug]
       if (tier.walker && !alle) {
-        if (reihe) continue
+        if (weg) continue
         const b = zuBild(tier.pos) // Fenster kleiner geworden: zurück ins Bild holen
-        const p = zuBoden(THREE.MathUtils.clamp(b.x, 0, B), THREE.MathUtils.clamp(b.y, 0, H))
+        const p = zuBoden(THREE.MathUtils.clamp(b.x, 0, B), THREE.MathUtils.clamp(b.y, 0, S))
         tier.pos.set(p.x, p.y)
         continue
       }
       if (!el) continue
       const r = el.getBoundingClientRect()
-      const p = zuBoden(r.left - s.left + r.width / 2, Math.min(H - 16, r.bottom - s.top + (flaeche.contains(el) ? 0 : seite.scrollTop)))
+      const p = zuBoden(r.left + r.width / 2, Math.min(S - 16, r.bottom + (flaeche.contains(el) ? 0 : window.scrollY)))
       tier.home.set(p.x, p.y)
-      if (reihe) continue
+      if (weg) continue
       tier.fahrt = null
       tier.pos.copy(tier.home)
       if (tier.fire) tier.placeFire()
       tier.place()
     }
-    if (reihe) for (const [tier, z] of reihenPlaetze()) schickeLos(tier, z, z.k, true, clock.elapsedTime, true)
+    if (weg) for (const tier of tiere) schickeLos(tier, draussen(tier), clock.elapsedTime, true)
   }
 
   for (const tier of tiere) { fuerWeiss(tier); laufeUeberall(tier) }
   const laeufer = tiere.filter(t => t.walker)
   laeufer.forEach((tier, i) => {
-    const p = zuBoden(B * (0.1 + 0.8 * ((i * 0.618) % 1)), H * (0.24 + 0.68 * i / Math.max(1, laeufer.length - 1)))
+    const p = zuBoden(B * (0.1 + 0.8 * ((i * 0.618) % 1)), S * (0.24 + 0.68 * i / Math.max(1, laeufer.length - 1)))
     tier.pos.set(p.x, p.y)
     tier.until = 0.4 + Math.random() * 2
   })
   stelleAuf(true)
-  beobachter.observe(seite)
+  beobachter.observe(flaeche)
 
   // Stehende Figuren machen Platz, sobald unten die Mailadresse ins Bild kommt
   const kontakt = seite.querySelector('#kontakt')
   function platzMachen () {
     if (!kontakt) return
-    const oben = kontakt.getBoundingClientRect().top - seite.getBoundingClientRect().top
-    for (const tier of tiere) if (!tier.walker) tier.fade(!reihe && zuBild(tier.home).y > oben ? 0 : 1)
+    const oben = kontakt.getBoundingClientRect().top
+    for (const tier of tiere) if (!tier.walker) tier.fade(!weg && zuBild(tier.home).y > oben ? 0 : 1)
   }
-  seite.addEventListener('scroll', platzMachen, { signal: ab.signal, passive: true })
+  window.addEventListener('scroll', platzMachen, { signal: ab.signal, passive: true })
   platzMachen()
 
   function bild () {
     if (aus) return
     raf = requestAnimationFrame(bild)
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime
-    if (reihe && reihenPlatz) angehoben = Math.max(0, seite.getBoundingClientRect().bottom - reihenPlatz.getBoundingClientRect().bottom) / (ppm * SIN)
+    if (weg && tiere.every(tier => tier.fahrt?.fertig)) { // niemand mehr im Bild: nicht weiterrechnen
+      if (!leer) renderer.render(scene, camera)
+      leer = true
+      return
+    }
+    leer = false
     herd.update(t, dt)
     renderer.render(scene, camera)
   }
@@ -348,7 +331,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     // Das Tier eines Projekts bleibt stehen und schaut sich um
     zeige (slug) {
       const tier = tiere.find(t => t.cfg.slug === slug)
-      if (reihe) { if (tier && !ruhig) tier.huepft = clock.elapsedTime; return }
+      if (weg) return
       tier?.stopAndLook(clock.elapsedTime)
       tier?.voegel?.forEach(v => v.hop())
     },

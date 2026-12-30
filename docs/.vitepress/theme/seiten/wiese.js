@@ -213,7 +213,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
   }
 
-  // --- Pfiff: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
+  // --- Der Hütehund bellt: Alle laufen aus dem Bild, beim nächsten kommen sie wieder herein --------------
   let weg = false, leer = false
   // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
   function draussen (tier) {
@@ -254,7 +254,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     tier.mode = 'idle'
     tier.until = tier.walker ? t + Math.random() * 0.8 : 1e9
   }
-  function pfeife (an, sofort = false) {
+  function schicke (an, sofort = false) {
     if (an === weg) return
     weg = an
     const t = clock.elapsedTime
@@ -327,7 +327,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
 
   return {
     stop,
-    pfeife,
+    schicke,
     // Das Tier eines Projekts bleibt stehen und schaut sich um
     zeige (slug) {
       const tier = tiere.find(t => t.cfg.slug === slug)

@@ -44,7 +44,7 @@ onMounted(async () => {
     if (abbruch.signal.aborted) return
     const plaetze = Object.fromEntries(FESTE.map(s => [s, flaeche.value!.querySelector(`[data-platz="${s}"]`)]))
     wiese = await starteWiese({ seite: seite.value, flaeche: flaeche.value, plaetze, assets: withBase('/deich/'), abbruch: abbruch.signal })
-    if (imIndex.value) wiese?.pfeife(true, true)
+    if (imIndex.value) wiese?.schicke(true, true)
     bereit.value = !!wiese
   } catch (e) {
     console.error(e) // ohne WebGL bleibt die Seite als Text und Index voll benutzbar
@@ -53,7 +53,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop(); clearTimeout(warte) })
 watch(aktiv, slug => wiese?.zeige(slug))
-watch(imIndex, an => wiese?.pfeife(an))
+watch(imIndex, an => wiese?.schicke(an))
 
 // Videos laden und laufen erst, wenn auf ihr Bild gezeigt wird, und beginnen jedes Mal von vorn
 watch(aktiv, (neu, alt) => {

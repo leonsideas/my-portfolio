@@ -34,6 +34,10 @@ onMounted(async () => {
   masse.observe(wieseTeil.value!)
   document.fonts?.ready.then(messe)
   requestAnimationFrame(() => requestAnimationFrame(() => { bewegt.value = true }))
+  if (matchMedia('(hover: none)').matches) {
+    for (const was of ['scroll', 'resize']) window.addEventListener(was, zeigeBeimScrollen, { passive: true, signal: abbruch.signal })
+    zeigeBeimScrollen()
+  }
   try {
     vorladen(withBase('/deich/'))
     const { starteWiese } = await import('./wiese.js')
@@ -47,7 +51,7 @@ onMounted(async () => {
   }
 })
 
-onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop() })
+onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop(); clearTimeout(warte) })
 watch(aktiv, slug => wiese?.zeige(slug))
 watch(imIndex, an => wiese?.pfeife(an))
 
@@ -58,12 +62,27 @@ watch(aktiv, (neu, alt) => {
   const v = film(neu)
   if (!v || !imIndex.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
   v.currentTime = 0
+  v.muted = true // sonst startet es auf dem iPhone nicht von selbst
   v.play().catch(() => { /* schon wieder weg vom Bild */ })
 })
 
 // Die Tiere sind nur Bild, Zeigen und Klicken gilt immer dem Wort oder Foto darunter
 function zeigerBewegt(e: PointerEvent) {
   if (e.pointerType !== 'touch') aktiv.value = (e.target as Element).closest?.<HTMLElement>('[data-slug]')?.dataset.slug ?? null
+}
+
+// Ohne Maus übernimmt das Scrollen: Von oben bis unten auf der Seite sind die Bilder der Reihe nach dran, immer nur eins.
+// Erst wenn eins kurz dran bleibt, wird es farbig und lädt sein Video. Schnelles Scrollen lädt also nichts.
+let warte = 0, naechstes: string | null = null
+function zeigeBeimScrollen() {
+  const weg = document.documentElement.scrollHeight - window.innerHeight
+  const stand = weg > 0 ? Math.min(Math.max(window.scrollY / weg, 0), 1) : 0
+  const alle = projekte.value
+  const slug = imIndex.value ? alle[Math.round(stand * (alle.length - 1))].slug : null
+  if (slug === naechstes) return
+  naechstes = slug
+  clearTimeout(warte)
+  if (slug) warte = window.setTimeout(() => { aktiv.value = slug }, 160)
 }
 
 // Verwandlung: Jedes Bild kennt den Platz seines Titels und umgekehrt. Daraus rechnet CSS den Übergang.
@@ -107,12 +126,14 @@ async function wechsle(ziel: 'herde' | 'index') {
       )
     }
   }
+  // Nach der Verwandlung das erste Bild zeigen
+  if (matchMedia('(hover: none)').matches) { naechstes = null; clearTimeout(warte); warte = window.setTimeout(zeigeBeimScrollen, 900) }
   history.replaceState(history.state, '', ziel === 'index' ? '#index' : location.pathname + location.search)
 }
 </script>
 
 <template>
-  <div ref="seite" class="seite vp-raw" @click="seitenwechsel" @pointermove="zeigerBewegt" @pointerleave="aktiv = null">
+  <div ref="seite" class="seite vp-raw" @click="seitenwechsel" @pointermove="zeigerBewegt" @pointerleave="$event.pointerType !== 'touch' && (aktiv = null)">
     <SeiteKopf :ansicht="imIndex ? 'index' : 'herde'" @ansicht="wechsle" />
 
     <main>
@@ -135,7 +156,7 @@ async function wechsle(ziel: 'herde' | 'index') {
                 <img v-if="p.bild" :src="p.bild" alt="" />
                 <!-- Ohne Bild: nur der Name in der Projektschrift -->
                 <span v-else class="werk__titelbild" :class="fontClassBySlug[p.slug]" aria-hidden="true">{{ p.title }}</span>
-                <video v-if="p.film" :src="p.film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" />
+                <video v-if="p.film" :src="p.film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" @playing="($event.target as Element).classList.add('laeuft')" @pause="($event.target as Element).classList.remove('laeuft')" />
               </span>
               <span class="werk__zeile">{{ p.title }}<span class="werk__jahr">{{ p.year }}</span></span>
             </a>
@@ -174,10 +195,8 @@ async function wechsle(ziel: 'herde' | 'index') {
 .platz[data-platz="Migration"] { left: 72%; top: 68svh; }
 .platz[data-platz="LightbyNight"] { left: 86%; top: 93svh; }
 
-/* Gleich große Bilder, versetzt über die ganze Seite: abwechselnd drei und zwei pro Reihe */
-.bilder { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 64px var(--spalte); padding: 24px 0 72px; }
-.werk { grid-column: span 2; }
-.werk:nth-child(5n + 4) { grid-column: 2 / span 2; }
+/* Gleich große Bilder, immer zwei nebeneinander über die ganze Breite */
+.bilder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 48px var(--spalte); padding: 24px 0 72px; }
 /* In der Herde zählt die Höhe der Bilder nicht mit, die Seite bleibt so kurz wie die Titel */
 .wiese:not(.ist-index) { overflow: clip; }
 .wiese:not(.ist-index) .bilder { grid-area: auto; position: absolute; top: 4px; left: var(--rand); right: var(--rand); }
@@ -190,7 +209,7 @@ async function wechsle(ziel: 'herde' | 'index') {
 /* Farbe kommt beim Zeigen */
 .werk a.ist-aktiv img { filter: none; }
 .werk__bild video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 260ms ease; }
-.werk a.ist-aktiv video { opacity: 1; }
+.werk a.ist-aktiv video.laeuft { opacity: 1; } /* bis es wirklich läuft, bleibt das Standbild in Farbe */
 
 /* Verwandlung */
 .wort { transform-origin: 0 0; }
@@ -225,8 +244,7 @@ async function wechsle(ziel: 'herde' | 'index') {
   .platz[data-platz="Migration"] { left: 78%; top: 60svh; }
   .platz[data-platz="LightbyNight"] { left: 80%; top: 89svh; }
 
-  .bilder { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 12px; padding: 8px 0 40px; }
-  .werk:nth-child(n) { grid-column: auto; }
+  .bilder { gap: 20px 12px; padding: 8px 0 40px; }
   .werk__zeile { font-size: 13px; }
 }
 

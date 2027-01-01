@@ -34,10 +34,6 @@ onMounted(async () => {
   masse.observe(wieseTeil.value!)
   document.fonts?.ready.then(messe)
   requestAnimationFrame(() => requestAnimationFrame(() => { bewegt.value = true }))
-  if (matchMedia('(hover: none)').matches) {
-    for (const was of ['scroll', 'resize']) window.addEventListener(was, zeigeBeimScrollen, { passive: true, signal: abbruch.signal })
-    zeigeBeimScrollen()
-  }
   try {
     vorladen(withBase('/deich/'))
     const { starteWiese } = await import('./wiese.js')
@@ -51,7 +47,7 @@ onMounted(async () => {
   }
 })
 
-onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop(); clearTimeout(warte) })
+onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop() })
 watch(aktiv, slug => wiese?.zeige(slug))
 watch(imIndex, an => wiese?.schicke(an))
 
@@ -68,21 +64,23 @@ watch(aktiv, (neu, alt) => {
 
 // Die Tiere sind nur Bild, Zeigen und Klicken gilt immer dem Wort oder Foto darunter
 function zeigerBewegt(e: PointerEvent) {
-  if (e.pointerType !== 'touch') aktiv.value = (e.target as Element).closest?.<HTMLElement>('[data-slug]')?.dataset.slug ?? null
+  if (e.pointerType !== 'touch') aktiv.value = slugVon(e)
 }
 
-// Ohne Maus übernimmt das Scrollen: Von oben bis unten auf der Seite sind die Bilder der Reihe nach dran, immer nur eins.
-// Erst wenn eins kurz dran bleibt, wird es farbig und lädt sein Video. Schnelles Scrollen lädt also nichts.
-let warte = 0, naechstes: string | null = null
-function zeigeBeimScrollen() {
-  const weg = document.documentElement.scrollHeight - window.innerHeight
-  const stand = weg > 0 ? Math.min(Math.max(window.scrollY / weg, 0), 1) : 0
-  const alle = projekte.value
-  const slug = imIndex.value ? alle[Math.round(stand * (alle.length - 1))].slug : null
-  if (slug === naechstes) return
-  naechstes = slug
-  clearTimeout(warte)
-  if (slug) warte = window.setTimeout(() => { aktiv.value = slug }, 160)
+// Mit dem Finger: Das erste Tippen zeigt, was sonst das Hovern zeigt (Projektschrift, Farbe, Video), das zweite öffnet das Projekt.
+// Gemerkt wird der Stand beim Aufsetzen, denn bis zum Klick hat der Fokus den Link schon aktiv gemacht. Tastatur und Maus öffnen direkt.
+const slugVon = (e: Event) => (e.target as Element).closest?.<HTMLElement>('[data-slug]')?.dataset.slug ?? null
+let finger: { vorher: string | null } | null = null
+function fingerAuf(e: PointerEvent) { finger = e.pointerType === 'touch' ? { vorher: aktiv.value } : null }
+function geklickt(e: MouseEvent) {
+  const tipp = finger
+  finger = null
+  if (tipp) {
+    const slug = slugVon(e)
+    if (slug && slug !== tipp.vorher) e.preventDefault()
+    aktiv.value = slug
+  }
+  seitenwechsel(e)
 }
 
 // Verwandlung: Jedes Bild kennt den Platz seines Titels und umgekehrt. Daraus rechnet CSS den Übergang.
@@ -126,14 +124,12 @@ async function wechsle(ziel: 'herde' | 'index') {
       )
     }
   }
-  // Nach der Verwandlung das erste Bild zeigen
-  if (matchMedia('(hover: none)').matches) { naechstes = null; clearTimeout(warte); warte = window.setTimeout(zeigeBeimScrollen, 900) }
   history.replaceState(history.state, '', ziel === 'index' ? '#index' : location.pathname + location.search)
 }
 </script>
 
 <template>
-  <div ref="seite" class="seite vp-raw" @click="seitenwechsel" @pointermove="zeigerBewegt" @pointerleave="$event.pointerType !== 'touch' && (aktiv = null)">
+  <div ref="seite" class="seite vp-raw" @click="geklickt" @pointerdown="fingerAuf" @pointercancel="finger = null" @pointermove="zeigerBewegt" @pointerleave="$event.pointerType !== 'touch' && (aktiv = null)">
     <SeiteKopf :ansicht="imIndex ? 'index' : 'herde'" @ansicht="wechsle" />
 
     <main>

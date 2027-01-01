@@ -214,7 +214,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     }
   }
 
-  // --- Die Glocke läutet: Alle laufen aus dem Bild, beim nächsten Mal kommen sie wieder herein --------------
+  // --- Im Raster: Alle laufen aus dem Bild, bei den Titeln kommen sie wieder herein --------------
   let weg = false, leer = false
   // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
   function draussen (tier) {

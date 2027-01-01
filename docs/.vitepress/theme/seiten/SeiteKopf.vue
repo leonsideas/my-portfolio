@@ -22,16 +22,19 @@ function zumKontakt(e: MouseEvent) {
   <header class="kopf">
     <component :is="ansicht ? 'h1' : 'p'" class="kopf__name"><a :href="localizedPath('/')">Leon Albers</a></component>
     <p class="kopf__satz">Multimedia Designer</p>
-    <!-- Umschalter, nur auf der Startseite: zeigt, was der nächste Klick bringt, vier Bilder im Raster oder die Titel einzeln untereinander -->
-    <button
-      v-if="ansicht" type="button" class="umschalter" :class="{ 'ist-liste': ansicht === 'index' }"
-      :aria-label="ansicht === 'index' ? text('Einzeln: Projekte als Titel zeigen', 'Single: show projects as titles') : text('Raster: Projekte als Bilder zeigen', 'Grid: show projects as pictures')"
-      @click="emit('ansicht', ansicht === 'index' ? 'herde' : 'index')"
-    >
-      <svg viewBox="0 0 24 18" width="24" height="18" fill="currentColor" aria-hidden="true">
-        <rect width="11" height="8" /><rect x="13" width="11" height="8" /><rect y="10" width="11" height="8" /><rect x="13" y="10" width="11" height="8" />
-      </svg>
-    </button>
+    <!-- Umschalter, nur auf der Startseite: links die Titel einzeln untereinander, rechts die Bilder im Raster. Das Ausgewählte ist schwarz -->
+    <div v-if="ansicht" class="umschalter" role="group" :aria-label="text('Ansicht', 'View')">
+      <button type="button" :aria-pressed="ansicht === 'herde'" :aria-label="text('Einzeln: Projekte als Titel', 'Single: projects as titles')" @click="ansicht !== 'herde' && emit('ansicht', 'herde')">
+        <svg viewBox="0 0 24 18" width="24" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M0 0h16v3H0zM0 5h24v3H0zM0 10h13v3H0zM0 15h20v3H0z" />
+        </svg>
+      </button>
+      <button type="button" :aria-pressed="ansicht === 'index'" :aria-label="text('Raster: Projekte als Bilder', 'Grid: projects as pictures')" @click="ansicht !== 'index' && emit('ansicht', 'index')">
+        <svg viewBox="0 0 24 18" width="24" height="18" fill="currentColor" aria-hidden="true">
+          <path d="M0 0h11v8H0zM13 0h11v8H13zM0 10h11v8H0zM13 10h11v8H13z" />
+        </svg>
+      </button>
+    </div>
     <nav class="kopf__nav">
       <a :href="localizedPath('/uebermich')" :aria-current="cv ? 'page' : undefined">CV</a>
       <a href="#kontakt" @click="zumKontakt">{{ text('Kontakt', 'Contact') }}</a>
@@ -57,16 +60,12 @@ function zumKontakt(e: MouseEvent) {
 .kopf__name { font-weight: 500 !important; }
 .kopf__satz { grid-column: 2 / span 2; }
 .kopf__nav { grid-column: 5; display: flex; justify-content: flex-end; gap: 18px; }
-.umschalter { display: flex; align-items: center; justify-self: start; margin: -12px; padding: 12px !important; }
-.umschalter svg { flex: none; overflow: visible; }
-/* Die vier Felder ziehen sich zu vier Zeilen auseinander, unterschiedlich lang wie die Titel */
-.umschalter rect { transform-box: fill-box; transform-origin: 0 0; transition: transform 420ms cubic-bezier(0.6, 0, 0.15, 1); }
-.ist-liste rect:nth-child(1) { transform: scale(1.455, 0.375); }
-.ist-liste rect:nth-child(2) { transform: translate(-13px, 5px) scale(2.182, 0.375); }
-.ist-liste rect:nth-child(3) { transform: scale(1.182, 0.375); }
-.ist-liste rect:nth-child(4) { transform: translate(-13px, 5px) scale(1.818, 0.375); }
+.umschalter { display: flex; justify-self: start; margin: -12px -8px; }
+.umschalter button { display: flex; padding: 12px 8px; color: #b4b4b4; transition: color 200ms ease; }
+.umschalter button[aria-pressed="true"] { color: var(--tinte); cursor: default; }
+.umschalter svg { flex: none; }
 @media (hover: hover) {
-  .umschalter:hover { opacity: 0.55; }
+  .umschalter button[aria-pressed="false"]:hover { color: var(--leise); }
 }
 .kopf__nav a:hover, .kopf__nav a[aria-current] { text-decoration: underline; text-underline-offset: 0.2em; }
 
@@ -76,10 +75,11 @@ function zumKontakt(e: MouseEvent) {
 @media (max-width: 700px) {
   .kopf { grid-template-columns: 1fr auto; row-gap: 2px; align-content: center; }
   .kopf__satz { grid-column: 1; grid-row: 2; color: var(--leise); }
-  .umschalter { grid-column: 2; grid-row: 2; justify-self: end; }
+  .umschalter { grid-column: 2; grid-row: 2; justify-self: end; margin-block: -4px -12px; }
+  .umschalter button { padding-top: 4px; } /* das Menü darüber bleibt frei */
   .kopf__nav { grid-column: 2; grid-row: 1; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .umschalter rect { transition: none; }
+  .umschalter button { transition: none; }
 }
 </style>

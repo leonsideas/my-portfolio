@@ -32,6 +32,7 @@ onMounted(async () => {
   imIndex.value = location.hash === '#index'
   masse = new ResizeObserver(messe)
   masse.observe(wieseTeil.value!)
+  for (const was of ['scroll', 'resize']) window.addEventListener(was, () => { if (imIndex.value) spieleFilme() }, { passive: true, signal: abbruch.signal })
   document.fonts?.ready.then(messe)
   requestAnimationFrame(() => requestAnimationFrame(() => { bewegt.value = true }))
   try {
@@ -51,23 +52,30 @@ onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop() })
 watch(aktiv, slug => wiese?.zeige(slug))
 watch(imIndex, an => wiese?.schicke(an))
 
-// Videos laden und laufen erst, wenn auf ihr Bild gezeigt wird, und beginnen jedes Mal von vorn
-watch(aktiv, (neu, alt) => {
-  const film = (slug: string | null) => slug ? wieseTeil.value?.querySelector<HTMLVideoElement>(`.bilder [data-slug="${slug}"] video`) : null
-  film(alt)?.pause()
-  const v = film(neu)
-  if (!v || !imIndex.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-  v.currentTime = 0
-  v.muted = true // sonst startet es auf dem iPhone nicht von selbst
-  v.play().catch(() => { /* schon wieder weg vom Bild */ })
-})
+// Im Raster laufen die Videos von selbst, schwarz-weiß wie die Bilder. Geladen und abgespielt wird nur, was gerade zu sehen ist.
+// Gerechnet wird mit dem endgültigen Platz im Raster: Während der Verwandlung liegen noch alle Bilder im ersten Bildschirm.
+function zuSehen(v: HTMLVideoElement) {
+  const { y, h } = ort(v.parentElement!)
+  const oben = wieseTeil.value!.getBoundingClientRect().top + y
+  return oben + h * 0.85 > 0 && oben + h * 0.15 < window.innerHeight
+}
+function spieleFilme() {
+  const ruhig = matchMedia('(prefers-reduced-motion: reduce)').matches
+  for (const v of wieseTeil.value?.querySelectorAll('video') ?? []) {
+    if (!imIndex.value || ruhig || !zuSehen(v)) { v.pause(); continue }
+    if (!v.src) v.src = (window.innerWidth <= 700 ? v.dataset.klein : v.dataset.gross)!
+    v.muted = true // sonst startet es auf dem iPhone nicht von selbst
+    if (v.paused) v.play().catch(() => { /* schon wieder aus dem Blick oder Stromsparmodus: das Standbild bleibt, Antippen versucht es noch einmal */ })
+  }
+}
+watch([imIndex, aktiv], spieleFilme, { flush: 'post' })
 
 // Die Tiere sind nur Bild, Zeigen und Klicken gilt immer dem Wort oder Foto darunter
 function zeigerBewegt(e: PointerEvent) {
   if (e.pointerType !== 'touch') aktiv.value = slugVon(e)
 }
 
-// Mit dem Finger: Das erste Tippen zeigt, was sonst das Hovern zeigt (Projektschrift, Farbe, Video), das zweite öffnet das Projekt.
+// Mit dem Finger: Das erste Tippen zeigt, was sonst das Hovern zeigt (Projektschrift oder Farbe), das zweite öffnet das Projekt.
 // Gemerkt wird der Stand beim Aufsetzen, denn bis zum Klick hat der Fokus den Link schon aktiv gemacht. Tastatur und Maus öffnen direkt.
 const slugVon = (e: Event) => (e.target as Element).closest?.<HTMLElement>('[data-slug]')?.dataset.slug ?? null
 let finger: { vorher: string | null } | null = null
@@ -152,7 +160,7 @@ async function wechsle(ziel: 'herde' | 'index') {
                 <img v-if="p.bild" :src="p.bild" alt="" />
                 <!-- Ohne Bild: nur der Name in der Projektschrift -->
                 <span v-else class="werk__titelbild" :class="fontClassBySlug[p.slug]" aria-hidden="true">{{ p.title }}</span>
-                <video v-if="p.film" :src="p.film" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" @playing="($event.target as Element).classList.add('laeuft')" @pause="($event.target as Element).classList.remove('laeuft')" />
+                <video v-if="p.film" :data-gross="p.film.gross" :data-klein="p.film.klein" muted loop playsinline preload="none" tabindex="-1" aria-hidden="true" @playing="($event.target as Element).classList.add('laeuft')" />
               </span>
               <span class="werk__zeile">{{ p.title }}<span class="werk__jahr">{{ p.year }}</span></span>
             </a>
@@ -203,9 +211,9 @@ async function wechsle(ziel: 'herde' | 'index') {
 .werk__zeile { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 12px; margin-top: 8px; font-size: 14px; }
 .werk__jahr { color: var(--leise); font-variant-numeric: tabular-nums; }
 /* Farbe kommt beim Zeigen */
-.werk a.ist-aktiv img { filter: none; }
-.werk__bild video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 260ms ease; }
-.werk a.ist-aktiv video.laeuft { opacity: 1; } /* bis es wirklich läuft, bleibt das Standbild in Farbe */
+.werk a.ist-aktiv :is(img, video) { filter: none; }
+.werk__bild video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; filter: grayscale(1); transition: opacity 260ms ease, filter 260ms ease; }
+.werk__bild video.laeuft { opacity: 1; } /* bis es wirklich läuft, bleibt das Standbild */
 
 /* Verwandlung */
 .wort { transform-origin: 0 0; }

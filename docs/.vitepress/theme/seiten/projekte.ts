@@ -6,14 +6,19 @@ import migration from './bilder/migration-tisch.webp'
 import kilma from '../../../works/Kilma/Kilma3.webp'
 import reefresh from './filme/reefresh-korallen.webp'
 import reefreshFilm from './filme/reefresh-korallen.mp4'
+import reefreshFilmKlein from './filme/reefresh-korallen-klein.mp4'
 import klang from './filme/klanggestalten-lampe.webp'
 import klangFilm from './filme/klanggestalten-lampe.mp4'
+import klangFilmKlein from './filme/klanggestalten-lampe-klein.mp4'
 import moi from './filme/moi.webp'
 import moiFilm from './filme/moi.mp4'
+import moiFilmKlein from './filme/moi-klein.mp4'
 import stottern from './filme/stottern.webp'
 import stotternFilm from './filme/stottern.mp4'
+import stotternFilmKlein from './filme/stottern-klein.mp4'
 import bison from './filme/bison.webp'
 import bisonFilm from './filme/bison.mp4'
+import bisonFilmKlein from './filme/bison-klein.mp4'
 import lightAtNight from './bilder/lightatnight-titel.webp'
 
 export const STATION_JAHRE: Record<string, string> = {
@@ -35,10 +40,11 @@ export const INDEX_BILDER: Record<string, string | null> = {
   LightbyNight: lightAtNight,
 }
 
-export const INDEX_FILME: Record<string, string | undefined> = {
-  Reefresh: reefreshFilm,
-  Klanggestalten: klangFilm,
-  Moi: moiFilm,
-  Stottern: stotternFilm,
-  Uebersee: bisonFilm,
+// klein ist fürs Handy: halb so breit, lädt schneller
+export const INDEX_FILME: Record<string, { gross: string; klein: string } | undefined> = {
+  Reefresh: { gross: reefreshFilm, klein: reefreshFilmKlein },
+  Klanggestalten: { gross: klangFilm, klein: klangFilmKlein },
+  Moi: { gross: moiFilm, klein: moiFilmKlein },
+  Stottern: { gross: stotternFilm, klein: stotternFilmKlein },
+  Uebersee: { gross: bisonFilm, klein: bisonFilmKlein },
 }

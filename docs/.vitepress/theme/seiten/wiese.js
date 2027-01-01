@@ -200,7 +200,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
       tier.target.y += v
       for (const o of herde) o.pos.y += v
       tier.place()
-      fahrtSchritt(tier, dt, t)
+      if (tier.zug) zugSchritt(tier, dt, t)
     }
     if (!tier.walker) return
     tier.decide = function (t) {
@@ -212,59 +212,6 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
       else if (r < 0.87 && tier.actions) { tier.mode = 'graze'; tier.until = t + 3 + Math.random() * 5; tier.play('graze') }
       else { tier.mode = 'idle'; tier.until = t + 1 + Math.random() * 2.5; tier.play('idle') }
     }
-  }
-
-  // --- Im Raster: Alle laufen aus dem Bild, bei den Titeln kommen sie wieder herein --------------
-  let weg = false, leer = false
-  // Platz hinter dem näheren Seitenrand, weit genug, dass auch Schatten und Feuerschein verschwinden
-  function draussen (tier) {
-    const b = zuBild(tier.pos)
-    return zuBoden(b.x < B / 2 ? -3.4 * ppm : B + 3.4 * ppm, b.y + (ruhig ? 0 : (Math.random() - 0.5) * S * 0.08))
-  }
-  // Jedes Tier läuft auf eigenem Weg, Figuren ohne Beine hüpfen wie Spielzeug
-  function schickeLos (tier, ziel, t, sofort) {
-    const weit = Math.hypot(ziel.x - tier.pos.x, ziel.y - tier.pos.y)
-    tier.fahrt = {
-      von: tier.pos.clone(), nach: new THREE.Vector2(ziel.x, ziel.y), weit, fertig: false,
-      start: t + (sofort ? 0 : Math.random() * 0.25), dauer: sofort || ruhig ? 0.001 : 0.8 + Math.min(weit / 7, 2.2),
-    }
-    tier.mode = 'fahrt' // eigener Zustand: herde.js spielt nur die Animation weiter
-    tier.until = Infinity
-  }
-  function fahrtSchritt (tier, dt, t) {
-    if (tier.zug) return zugSchritt(tier, dt, t)
-    const f = tier.fahrt
-    if (!f) return
-    const p = THREE.MathUtils.clamp((t - f.start) / f.dauer, 0, 1), e = p * p * (3 - 2 * p)
-    const laeuft = p > 0 && p < 1 && f.weit > 0.3
-    tier.pos.lerpVectors(f.von, f.nach, e)
-    if (tier.walker) {
-      if (laeuft) {
-        tier.turnTo(Math.atan2(f.nach.y - f.von.y, f.nach.x - f.von.x), dt, 9)
-        tier.play('trot', 0.2)
-        tier.actions?.trot.setEffectiveTimeScale(THREE.MathUtils.clamp(f.weit / f.dauer * 6 * p * (1 - p) / tier.gait.trot, 0.5, 2.6))
-      } else if (p >= 1) tier.play('idle', 0.3)
-      if (tier.sprite) tier.updateSprite(t, laeuft)
-    }
-    tier.fire?.position.copy(b2t(tier.pos.x + 1.05, tier.pos.y - 0.3, 0))
-    tier.place()
-    if (laeuft && !tier.walker) tier.group.position.y += Math.abs(Math.sin(p * Math.PI * Math.max(2, Math.round(f.weit * 0.9)))) * 0.35
-    if (p < 1) return
-    f.fertig = true
-    if (weg) return
-    tier.fahrt = null
-    tier.mode = 'idle'
-    tier.until = tier.walker ? t + Math.random() * 0.8 : 1e9
-  }
-  function schicke (an, sofort = false) {
-    if (an === weg) return
-    weg = an
-    const t = clock.elapsedTime
-    for (const tier of tiere) {
-      const herein = () => tier.walker ? zuBoden(B * (0.14 + Math.random() * 0.72), S * (0.2 + Math.random() * 0.7)) : tier.home
-      schickeLos(tier, an ? draussen(tier) : herein(), t, sofort)
-    }
-    platzMachen()
   }
 
   // --- Greifen: Ein unsichtbares Feld folgt dem Tier, daran lässt es sich hochheben und woanders absetzen -------
@@ -281,8 +228,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
       start = { id: e.pointerId, dx: b.x - e.clientX, dy: b.y - e.clientY }
       tier.zug = { ziel: tier.pos.clone(), hoch: tier.zug?.hoch ?? 0, haelt: true }
       tier.versetzt = true // bleibt ab jetzt, wo es abgesetzt wird
-      tier.fahrt = null
-      tier.mode = 'fahrt'
+      tier.mode = 'getragen' // eigener Zustand: herde.js spielt nur die Animation weiter
       tier.until = Infinity
       griff.classList.add('ist-gegriffen')
       tier.fade(1)
@@ -339,7 +285,6 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     for (const tier of tiere) {
       const el = plaetze[tier.cfg.slug]
       if ((tier.walker || tier.versetzt) && !alle) {
-        if (weg) continue
         const b = zuBild(tier.pos) // Fenster kleiner geworden: zurück ins Bild holen
         const p = zuBoden(THREE.MathUtils.clamp(b.x, 0, B), THREE.MathUtils.clamp(b.y, 0, S))
         tier.pos.set(p.x, p.y)
@@ -350,13 +295,10 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
       const r = el.getBoundingClientRect()
       const p = zuBoden(r.left + r.width / 2, Math.min(S - 16, r.bottom + (flaeche.contains(el) ? 0 : window.scrollY)))
       tier.home.set(p.x, p.y)
-      if (weg) continue
-      tier.fahrt = null
       tier.pos.copy(tier.home)
       if (tier.fire) tier.placeFire()
       tier.place()
     }
-    if (weg) for (const tier of tiere) schickeLos(tier, draussen(tier), clock.elapsedTime, true)
   }
 
   for (const tier of tiere) { fuerWeiss(tier); laufeUeberall(tier) }
@@ -375,7 +317,7 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
   function platzMachen () {
     if (!kontakt) return
     const oben = kontakt.getBoundingClientRect().top
-    for (const tier of tiere) if (!tier.walker && !tier.versetzt) tier.fade(!weg && zuBild(tier.home).y > oben ? 0 : 1)
+    for (const tier of tiere) if (!tier.walker && !tier.versetzt) tier.fade(zuBild(tier.home).y > oben ? 0 : 1)
   }
   window.addEventListener('scroll', platzMachen, { signal: ab.signal, passive: true })
   platzMachen()
@@ -384,12 +326,6 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
     if (aus) return
     raf = requestAnimationFrame(bild)
     const dt = Math.min(clock.getDelta(), 0.05), t = clock.elapsedTime
-    if (weg && tiere.every(tier => tier.fahrt?.fertig)) { // niemand mehr im Bild: nicht weiterrechnen
-      if (!leer) renderer.render(scene, camera)
-      leer = true
-      return
-    }
-    leer = false
     herd.update(t, dt)
     if (griff) griffFolgt(tiere[0])
     renderer.render(scene, camera)
@@ -398,11 +334,10 @@ export async function starteWiese ({ seite, flaeche, plaetze, assets, abbruch, n
 
   return {
     stop,
-    schicke,
+    platzMachen, // nach dem Wechsel zwischen Titeln und Raster liegt die Mailadresse woanders
     // Das Tier eines Projekts bleibt stehen und schaut sich um
     zeige (slug) {
       const tier = tiere.find(t => t.cfg.slug === slug)
-      if (weg) return
       tier?.stopAndLook(clock.elapsedTime)
       tier?.voegel?.forEach(v => v.hop())
     },

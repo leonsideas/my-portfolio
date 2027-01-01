@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useSiteLanguage } from '../composables/useSiteLanguage'
 
-// ansicht: was die Startseite gerade zeigt (herde = Titel und laufende Tiere, index = Bilder, die Tiere sind weg); sonst leer
+// ansicht: was die Startseite gerade zeigt (herde = Titel, index = Bilder im Raster); sonst leer
 defineProps<{ ansicht?: 'herde' | 'index'; cv?: boolean }>()
 const emit = defineEmits<{ ansicht: [ziel: 'herde' | 'index'] }>()
 const { language, normalizedPath, text, localizedPath, languagePath } = useSiteLanguage()
@@ -25,13 +25,13 @@ function zumKontakt(e: MouseEvent) {
     <!-- Umschalter, nur auf der Startseite: links die Titel einzeln untereinander, rechts die Bilder im Raster. Das Ausgewählte ist schwarz -->
     <div v-if="ansicht" class="umschalter" role="group" :aria-label="text('Ansicht', 'View')">
       <button type="button" :aria-pressed="ansicht === 'herde'" :aria-label="text('Einzeln: Projekte als Titel', 'Single: projects as titles')" @click="ansicht !== 'herde' && emit('ansicht', 'herde')">
-        <svg viewBox="0 0 24 18" width="24" height="18" fill="currentColor" aria-hidden="true">
-          <path d="M0 0h16v3H0zM0 5h24v3H0zM0 10h13v3H0zM0 15h20v3H0z" />
+        <svg viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M0 .5h13M0 5.5h20M0 10.5h11M0 15.5h17" />
         </svg>
       </button>
       <button type="button" :aria-pressed="ansicht === 'index'" :aria-label="text('Raster: Projekte als Bilder', 'Grid: projects as pictures')" @click="ansicht !== 'index' && emit('ansicht', 'index')">
-        <svg viewBox="0 0 24 18" width="24" height="18" fill="currentColor" aria-hidden="true">
-          <path d="M0 0h11v8H0zM13 0h11v8H13zM0 10h11v8H0zM13 10h11v8H13z" />
+        <svg viewBox="0 0 20 16" width="20" height="16" fill="none" stroke="currentColor" aria-hidden="true">
+          <path d="M.5 .5h8v6h-8zM11.5 .5h8v6h-8zM.5 9.5h8v6h-8zM11.5 9.5h8v6h-8z" />
         </svg>
       </button>
     </div>
@@ -61,7 +61,7 @@ function zumKontakt(e: MouseEvent) {
 .kopf__satz { grid-column: 2 / span 2; }
 .kopf__nav { grid-column: 5; display: flex; justify-content: flex-end; gap: 18px; }
 .umschalter { display: flex; justify-self: start; margin: -12px -8px; }
-.umschalter button { display: flex; padding: 12px 8px; color: #b4b4b4; transition: color 200ms ease; }
+.umschalter button { display: flex; padding: 12px 8px; color: #b0b0b0; transition: color 200ms ease; }
 .umschalter button[aria-pressed="true"] { color: var(--tinte); cursor: default; }
 .umschalter svg { flex: none; }
 @media (hover: hover) {

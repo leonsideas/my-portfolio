@@ -41,7 +41,6 @@ onMounted(async () => {
     if (abbruch.signal.aborted) return
     const plaetze = Object.fromEntries(FESTE.map(s => [s, flaeche.value!.querySelector(`[data-platz="${s}"]`)]))
     wiese = await starteWiese({ seite: seite.value, flaeche: flaeche.value, plaetze, assets: withBase('/deich/'), abbruch: abbruch.signal })
-    if (imIndex.value) wiese?.schicke(true, true)
     bereit.value = !!wiese
   } catch (e) {
     console.error(e) // ohne WebGL bleibt die Seite als Text und Index voll benutzbar
@@ -50,7 +49,7 @@ onMounted(async () => {
 
 onBeforeUnmount(() => { abbruch.abort(); masse?.disconnect(); wiese?.stop() })
 watch(aktiv, slug => wiese?.zeige(slug))
-watch(imIndex, an => wiese?.schicke(an))
+watch(imIndex, () => wiese?.platzMachen(), { flush: 'post' })
 
 // Im Raster laufen die Videos von selbst, schwarz-weiß wie die Bilder. Geladen und abgespielt wird nur, was gerade zu sehen ist.
 // Gerechnet wird mit dem endgültigen Platz im Raster: Während der Verwandlung liegen noch alle Bilder im ersten Bildschirm.
